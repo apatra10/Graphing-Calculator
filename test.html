@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Plot an equation</title>
+  <style>
+    canvas { border:1px solid #ccc; background:#fff; display:block; margin:10px auto; }
+    body { font-family: Arial; text-align:center; }
+  </style>
+</head>
+<body>
+  <h2>Plot an equation: use JavaScript math (Math.) functions allowed</h2>
+  <input id="expr" type="text" value="Math.sin(x)" style="width:300px">
+  <button id="draw">Draw</button>
+  <canvas id="plane" width="700" height="500"></canvas>
+
+<script>
+const canvas = document.getElementById('plane');
+const ctx = canvas.getContext('2d');
+
+const width = canvas.width;
+const height = canvas.height;
+const centerX = width / 2;
+const centerY = height / 2;
+
+// configure scale: pixels per math unit
+const scale = 25; // 25 px = 1 math unit
+
+// helper: clear and draw axes/grid (optional if you already have a premade graph)
+function drawGridAndAxes() {
+  ctx.clearRect(0,0,width,height);
+
+  // light grid
+  ctx.lineWidth = 0.5;
+  ctx.strokeStyle = '#eee';
+  for (let x = 0; x <= width; x += scale) {
+    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,height); ctx.stroke();
+  }
+  for (let y = 0; y <= height; y += scale) {
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(width,y); ctx.stroke();
+  }
+
+  // axes
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#000';
+  ctx.beginPath();
+  ctx.moveTo(0, centerY); ctx.lineTo(width, centerY); // x-axis
+  ctx.moveTo(centerX, 0); ctx.lineTo(centerX, height); // y-axis
+  ctx.stroke();
+}
+
+// map math x -> canvas x (pixels)
+function mathXtoCanvas(x) {
+  return centerX + x * scale;
+}
+// map math y -> canvas y (pixels)
+function mathYtoCanvas(y) {
+  return centerY - y * scale; // minus because canvas y grows downward
+}
+
+// main plotting function
+// expr: string expression using JS/Math (e.g. "Math.sin(x)", "0.1*x*x", "1/x")
+function plotExpression(expr, color='#d22', lineWidth=2) {
+  // try to create a function f(x) from expr
+  let f;
+  try {
+    // WARNING: Function() and eval-like approaches execute code. Only use trusted input.
+    f = new Function('x', 'with (Math) { return ' + expr + '; }');
+  } catch (e) {
+    alert('Invalid expression');
+    return;
+  }
+
+  drawGridAndAxes(); // comment out if your graph is already drawn
+
+  ctx.beginPath();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+
+  // sample one canvas pixel at a time (can lower step for speed)
+  const step = 1; // pixels. Use <1 for smoother curves but slower.
+  let started = false;
+  for (let px = 0; px <= width; px += step) {
+    const x = (px - centerX) / scale;          // math x corresponding to this pixel
+    let y;
+    try {
+      y = f(x);                                // evaluate y = f(x)
+    } catch (err) {
+      y = NaN;
+    }
+
+    if (!isFinite(y) || isNaN(y)) {
+      // discontinuity: stop the path so we don't connect across it
+      started = false;
+      continue;
+    }
+
+    const py = mathYtoCanvas(y);
+
+    // if point is off-canvas vertically, treat as discontinuity if far outside
+    if (py < -10000 || py > 10000) {
+      started = false;
+      continue;
+    }
+
+    if (!started) {
+      ctx.moveTo(px, py);
+      started = true;
+    } else {
+      ctx.lineTo(px, py);
+    }
+  }
+
+  ctx.stroke();
+}
+
+// initial draw
+drawGridAndAxes();
+
+// wire the UI
+document.getElementById('draw').addEventListener('click', () => {
+  const expr = document.getElementById('expr').value.trim();
+  if (!expr) return;
+  plotExpression(expr);
+});
+</script>
+</body>
+</html>
